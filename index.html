@@ -18,4 +18,507 @@
     font-family: 'Courier New', Courier, monospace;
     display: flex;
     flex-direction: column;
-    alig
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    max-height: 800px;
+    border: 3px solid #000000;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+  #header {
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #000000;
+    font-weight: bold;
+    font-size: 20px;
+  }
+  #canvas-container {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.94);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+  .hidden {
+    display: none !important;
+  }
+  #start-btn {
+    padding: 18px 45px;
+    font-size: 24px;
+    font-weight: bold;
+    font-family: inherit;
+    color: #ffffff;
+    background-color: #000000;
+    border: 3px solid #000000;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  #start-btn:active {
+    transform: scale(0.95);
+    background-color: #ffffff;
+    color: #000000;
+  }
+  #gameover-trigger {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 3px solid #000000;
+    padding: 20px;
+    background-color: #ffffff;
+    transition: transform 0.1s;
+  }
+  #gameover-trigger:active {
+    transform: scale(0.96);
+  }
+  #gameover-img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    display: block;
+    filter: grayscale(100%) contrast(150%);
+  }
+  .guide-text {
+    margin-top: 12px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+  }
+  #controls {
+    height: 110px;
+    border-top: 2px solid #000000;
+    background-color: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+  }
+  .ctrl-btn {
+    width: 75px;
+    height: 75px;
+    font-size: 32px;
+    background-color: #ffffff;
+    color: #000000;
+    border: 3px solid #000000;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 3px 3px 0px #000000;
+  }
+  .ctrl-btn:active {
+    box-shadow: 0px 0px 0px #000000;
+    transform: translate(3px, 3px);
+    background-color: #000000;
+    color: #ffffff;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="header">
+    <span>Google dinosaur</span>
+    <span id="score-display">0 m</span>
+  </div>
+
+  <div id="canvas-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 시작 화면 -->
+    <div id="start-screen" class="overlay">
+      <button id="start-btn">게임 시작</button>
+      <p class="guide-text">⬅️ ➡️ : 레인 이동 / ⬆️(x2) : 1단·2단 점프</p>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div id="gameover-trigger" title="클릭하여 다시 시작">
+        <img id="gameover-img" src="IMG_0003.jpeg" alt="재시작">
+      </div>
+      <p id="final-score" class="guide-text"></p>
+    </div>
+  </div>
+
+  <!-- 하단 중앙 조작 버튼 -->
+  <div id="controls">
+    <button id="btn-left" class="ctrl-btn">⬅️</button>
+    <button id="btn-up" class="ctrl-btn">⬆️</button>
+    <button id="btn-right" class="ctrl-btn">➡️</button>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreDisplay = document.getElementById('score-display');
+  const startScreen = document.getElementById('start-screen');
+  const gameoverScreen = document.getElementById('gameover-screen');
+  const finalScoreText = document.getElementById('final-score');
+  const gameoverImg = document.getElementById('gameover-img');
+
+  const defaultDinoSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="%23000" d="M12 2h8v2h2v5h-6v2h3v2h-4v3h2v4h-2v2h-2v-3h-2v3H9v-4H7v-2H5v-2H3v-4h2v2h2v1h3V9h2V2zm4 2v2h2V4h-2z"/></svg>`;
+  const defaultGameOverSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="14" fill="%23222"/><path d="M62 28H34a10 10 0 0 0-10 10v20a10 10 0 0 0 10 10h28a10 10 0 0 0 10-10V48" fill="none" stroke="%23fff" stroke-width="7" stroke-linecap="round"/><polygon points="58,18 76,28 58,38" fill="%23fff"/></svg>`;
+
+  const dinoImage = new Image();
+  dinoImage.onerror = () => {
+    dinoImage.onerror = null;
+    dinoImage.src = defaultDinoSvg;
+  };
+  dinoImage.src = 'IMG_0002.jpeg';
+
+  gameoverImg.onerror = () => {
+    gameoverImg.onerror = null;
+    gameoverImg.src = defaultGameOverSvg;
+  };
+
+  function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  let isPlaying = false;
+  let lastTime = 0;
+  let elapsedTime = 0;
+  let distance = 0;
+  let gameSpeed = 0.55;
+  let spawnTimer = 0;
+
+  const dino = {
+    lane: 1,
+    visualLane: 1,
+    z: 0,
+    vz: 0,
+    jumpCount: 0,
+    baseJumpPower: 520,
+    gravity: 1650,
+    width: 52,
+    height: 52
+  };
+
+  let obstacles = [];
+
+  function getRoadMetrics(progress) {
+    const horizonY = canvas.height * 0.22;
+    const groundY = canvas.height * 0.88;
+    const y = horizonY + (groundY - horizonY) * progress;
+
+    const topWidth = canvas.width * 0.28;
+    const bottomWidth = canvas.width * 0.88;
+    const roadWidth = topWidth + (bottomWidth - topWidth) * progress;
+    const centerX = canvas.width / 2;
+
+    return { y, roadWidth, centerX, horizonY, groundY };
+  }
+
+  function getLaneX(laneIndex, progress) {
+    const { roadWidth, centerX } = getRoadMetrics(progress);
+    const laneWidth = roadWidth / 3;
+    return centerX + (laneIndex - 1) * laneWidth;
+  }
+
+  function moveLeft() {
+    if (!isPlaying) return;
+    if (dino.lane > 0) dino.lane--;
+  }
+
+  function moveRight() {
+    if (!isPlaying) return;
+    if (dino.lane < 2) dino.lane++;
+  }
+
+  function jump() {
+    if (!isPlaying) return;
+    if (dino.jumpCount === 0) {
+      dino.vz = dino.baseJumpPower;
+      dino.jumpCount = 1;
+    } else if (dino.jumpCount === 1) {
+      dino.vz = dino.baseJumpPower * Math.sqrt(1.4);
+      dino.jumpCount = 2;
+    }
+  }
+
+  document.getElementById('btn-left').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLeft(); });
+  document.getElementById('btn-right').addEventListener('pointerdown', (e) => { e.preventDefault(); moveRight(); });
+  document.getElementById('btn-up').addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+      if (isPlaying) jump();
+    }
+  });
+
+  function startGame() {
+    isPlaying = true;
+    elapsedTime = 0;
+    distance = 0;
+    gameSpeed = 0.55;
+    spawnTimer = 0.5;
+    obstacles = [];
+
+    dino.lane = 1;
+    dino.visualLane = 1;
+    dino.z = 0;
+    dino.vz = 0;
+    dino.jumpCount = 0;
+
+    scoreDisplay.textContent = '0 m';
+    startScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function gameOver() {
+    isPlaying = false;
+    finalScoreText.textContent = `최종 이동 거리: ${Math.floor(distance)} m (눌러서 다시 시작)`;
+    gameoverScreen.classList.remove('hidden');
+  }
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('gameover-trigger').addEventListener('click', startGame);
+
+  function spawnObstacle() {
+    const types = ['rock', 'meteor', 'tree'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const lane = Math.floor(Math.random() * 3);
+
+    let requiredHeight = 0;
+    if (type === 'rock') requiredHeight = 45;
+    if (type === 'meteor') requiredHeight = 92;
+    if (type === 'tree') requiredHeight = 999;
+
+    obstacles.push({
+      type,
+      lane,
+      progress: 0,
+      requiredHeight
+    });
+  }
+
+  function update(dt) {
+    elapsedTime += dt;
+    distance = elapsedTime * 14;
+    scoreDisplay.textContent = `${Math.floor(distance)} m`;
+
+    gameSpeed = Math.min(1.15, 0.55 + elapsedTime * 0.008);
+
+    dino.visualLane += (dino.lane - dino.visualLane) * Math.min(1, dt * 18);
+
+    if (dino.z > 0 || dino.vz > 0) {
+      dino.z += dino.vz * dt;
+      dino.vz -= dino.gravity * dt;
+      if (dino.z <= 0) {
+        dino.z = 0;
+        dino.vz = 0;
+        dino.jumpCount = 0;
+      }
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnObstacle();
+      spawnTimer = Math.max(0.65, 1.35 - elapsedTime * 0.012);
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const obs = obstacles[i];
+      obs.progress += gameSpeed * dt;
+
+      if (obs.progress >= 0.93 && obs.progress <= 1.03) {
+        if (obs.lane === dino.lane) {
+          if (dino.z < obs.requiredHeight) {
+            gameOver();
+            return;
+          }
+        }
+      }
+
+      if (obs.progress > 1.2) {
+        obstacles.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle = '#000000';
+
+    const topMetrics = getRoadMetrics(0);
+    const botMetrics = getRoadMetrics(1.15);
+
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, topMetrics.horizonY);
+    ctx.lineTo(canvas.width, topMetrics.horizonY);
+    ctx.stroke();
+
+    for (let i = 0; i <= 3; i++) {
+      const ratio = (i - 1.5) / 3;
+      const topX = topMetrics.centerX + topMetrics.roadWidth * ratio;
+      const botX = botMetrics.centerX + botMetrics.roadWidth * ratio;
+
+      ctx.lineWidth = (i === 0 || i === 3) ? 3 : 1.5;
+      ctx.setLineDash((i === 1 || i === 2) ? [10, 10] : []);
+      ctx.beginPath();
+      ctx.moveTo(topX, topMetrics.horizonY);
+      ctx.lineTo(botX, botMetrics.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    obstacles.sort((a, b) => a.progress - b.progress);
+    obstacles.forEach(obs => {
+      const { y, roadWidth } = getRoadMetrics(obs.progress);
+      const x = getLaneX(obs.lane, obs.progress);
+      const scale = 0.25 + 0.75 * obs.progress;
+      const laneW = (roadWidth / 3) * 0.65;
+
+      if (obs.type === 'rock') {
+        const w = laneW;
+        const h = 34 * scale;
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.moveTo(x - w / 2, y);
+        ctx.lineTo(x - w * 0.35, y - h);
+        ctx.lineTo(x + w * 0.25, y - h * 0.9);
+        ctx.lineTo(x + w / 2, y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x - w * 0.1, y - h * 0.7);
+        ctx.lineTo(x + w * 0.05, y - h * 0.3);
+        ctx.stroke();
+
+      } else if (obs.type === 'meteor') {
+        const r = (laneW * 0.48);
+        const centerY = y - r * 1.35;
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(x, centerY, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.7, centerY - r * 0.7);
+        ctx.lineTo(x - r * 1.2, centerY - r * 1.5);
+        ctx.moveTo(x + r * 0.7, centerY - r * 0.7);
+        ctx.lineTo(x + r * 1.2, centerY - r * 1.5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x - r * 0.3, centerY - r * 0.2, r * 0.22, 0, Math.PI * 2);
+        ctx.arc(x + r * 0.35, centerY + r * 0.25, r * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (obs.type === 'tree') {
+        const trunkW = laneW * 0.24;
+        const trunkH = 35 * scale;
+        const treeH = 135 * scale;
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(x - trunkW / 2, y - trunkH, trunkW, trunkH);
+
+        for (let tier = 0; tier < 3; tier++) {
+          const tierY = y - trunkH - tier * (treeH * 0.24);
+          const tierW = laneW * (1.05 - tier * 0.22);
+          const tierH = treeH * 0.38;
+
+          ctx.fillStyle = '#000000';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2 * scale;
+          ctx.beginPath();
+          ctx.moveTo(x, tierY - tierH);
+          ctx.lineTo(x - tierW / 2, tierY);
+          ctx.lineTo(x + tierW / 2, tierY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    });
+
+    const dinoGroundY = getRoadMetrics(1.0).y;
+    const dinoX = getLaneX(dino.visualLane, 1.0);
+    const dinoDrawY = dinoGroundY - dino.z;
+
+    const shadowScale = Math.max(0.3, 1 - dino.z / 150);
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.ellipse(dinoX, dinoGroundY, (dino.width * 0.45) * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const runBob = (dino.z === 0 && isPlaying) ? Math.sin(elapsedTime * 22) * 3 : 0;
+
+    ctx.save();
+    ctx.filter = 'grayscale(100%) contrast(150%)';
+    ctx.drawImage(
+      dinoImage,
+      dinoX - dino.width / 2,
+      dinoDrawY - dino.height + runBob,
+      dino.width,
+      dino.height
+    );
+    ctx.restore();
+  }
+
+  function gameLoop(now) {
+    if (!isPlaying) return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    if (isPlaying) {
+      draw();
+      requestAnimationFrame(gameLoop);
+    } else {
+      draw();
+    }
+  }
+
+  dinoImage.onload = () => draw();
+  draw();
+</script>
+</body>
+</html>
